@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Museo Umbral — colección en realidad aumentada</title>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+</script>
+<style>
+  :root { --bg:#f5f2eb; --fg:#202b28; --accent:#a94f32; --fs:18px; --card:#fffdf8; --muted:#68736b; }
+  body.contraste { --bg:#000; --fg:#ffe600; --accent:#ffe600; --card:#000; --muted:#ffe600; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:0 0 4rem; font:var(--fs)/1.6 system-ui,sans-serif; background:var(--bg); color:var(--fg); }
+  main { max-width:1120px; margin:auto; padding:0 1.25rem; }
+  .hero { margin:0 -1.25rem 2rem; padding:1rem max(1.25rem,calc((100vw - 1120px)/2)) 3rem; color:#f8f4e9; background:linear-gradient(125deg,#193a35,#31594e 58%,#986044); }
+  .topline { display:flex; justify-content:space-between; align-items:center; gap:1rem; color:#eee5d5; font-size:.82rem; letter-spacing:.12em; text-transform:uppercase; }
+  .brand { font-weight:800; letter-spacing:.16em; }
+  h1 { max-width:740px; margin:3rem 0 .6rem; font:500 clamp(2.5rem,7vw,5.2rem)/.98 Georgia,serif; letter-spacing:-.045em; }
+  .intro { max-width:640px; color:#e1e4d9; font-size:1.12rem; }
+  h2 { font:500 clamp(1.8rem,4vw,2.6rem)/1.1 Georgia,serif; margin:0 0 .5rem; }
+  .section-head { display:flex; justify-content:space-between; gap:1rem; align-items:end; margin:2.5rem 0 1.25rem; }
+  .eyebrow { color:var(--accent); font-size:.78rem; font-weight:800; letter-spacing:.15em; text-transform:uppercase; }
+  .subtle { color:var(--muted); margin:.25rem 0 0; }
+  button { font:600 .93rem/1.25 system-ui,sans-serif; padding:.72rem 1rem; margin:.25rem; border:1px solid #bcc6ba;
+           background:var(--card); color:var(--fg); border-radius:999px; cursor:pointer; transition:transform .18s,background .18s; }
+  button:hover { transform:translateY(-2px); }
+  button:focus-visible { outline:4px solid var(--accent); outline-offset:3px; }
+  button[aria-pressed="true"] { background:var(--fg); color:var(--bg); }
+  #btnAR { background:#e7b16b; border-color:#e7b16b; color:#202b28; }
+  .tools { display:flex; flex-wrap:wrap; align-items:center; gap:.15rem; }
+  #lista { display:grid; grid-template-columns:repeat(auto-fit,minmax(245px,1fr)); gap:1rem; }
+  .pieza { position:relative; overflow:hidden; text-align:left; min-height:220px; padding:1.25rem; border:1px solid #e1ddd2; border-radius:18px; background:var(--card); box-shadow:0 8px 26px #25372b0b; }
+  .pieza::before { content:attr(data-num); display:grid; place-items:center; width:58px; height:58px; margin-bottom:1rem; border-radius:50%; color:#fff8eb; background:var(--tone); font:1.7rem Georgia,serif; }
+  .pieza strong { display:block; font:500 1.35rem Georgia,serif; }
+  .pieza small { display:block; margin:.25rem 0 .55rem; color:var(--accent); font-size:.72rem; letter-spacing:.11em; text-transform:uppercase; }
+  .pieza span { color:var(--muted); font-size:.9rem; font-weight:400; }
+  .visit { display:grid; grid-template-columns:1.4fr 1fr; gap:1rem; margin-top:2rem; }
+  .panel { padding:1.4rem; border-radius:18px; background:var(--card); border:1px solid #e1ddd2; }
+  #estado { min-height:5rem; margin:.75rem 0 0; padding:.9rem 1rem; border-left:4px solid var(--accent); background:#f3ede2; border-radius:0 10px 10px 0; }
+  body.contraste #estado { background:#000; }
+  .tip { color:var(--muted); font-size:.9rem; }
+  footer { margin:3rem 0 0; padding-top:1rem; border-top:1px solid #d9d5cb; color:var(--muted); font-size:.85rem; }
+  canvas { position:fixed; inset:0; z-index:-1; }
+  @media(max-width:650px) { .topline { align-items:flex-start; flex-direction:column; } h1 { margin-top:2.5rem; } .section-head { align-items:flex-start; flex-direction:column; } .visit { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <header class="hero">
+    <div class="topline"><span class="brand">MUSEO UMBRAL</span><span>Una colección para mirar de cerca · Sala 01</span></div>
+    <h1>Historias que caben en la palma de tu mano.</h1>
+    <p class="intro">Un pequeño recorrido por objetos, símbolos y materiales que conectan distintas épocas. Explora las piezas aquí o llévalas a tu espacio con realidad aumentada.</p>
+  </header>
+  <section class="tools" aria-label="Controles de accesibilidad">
+    <button id="btnAR">◉ &nbsp;Entrar en AR</button>
+    <button id="btnVoz" aria-pressed="true">Voz activada</button>
+    <button id="btnContraste" aria-pressed="false">Alto contraste</button>
+    <button id="btnMas" aria-label="Aumentar tamaño del texto">A+</button>
+    <button id="btnMenos" aria-label="Reducir tamaño del texto">A−</button>
+  </section>
+  <div class="section-head"><div><div class="eyebrow">Colección destacada</div><h2>Seis piezas, seis relatos</h2><p class="subtle">Selecciona un objeto para descubrir su historia.</p></div><span class="subtle">01 — 06</span></div>
+  <nav id="lista" aria-label="Lista de piezas"></nav>
+  <section class="visit" aria-label="Información de visita">
+    <div class="panel"><div class="eyebrow">Tu recorrido</div><h2>Escucha cada historia</h2><p class="subtle">Activa la voz y elige una pieza. En modo AR, apunta con el control y selecciona un objeto.</p><div id="estado" role="status" aria-live="polite">Bienvenido. Elige una pieza para comenzar el recorrido.</div></div>
+    <aside class="panel"><div class="eyebrow">En esta sala</div><h2>Materia y memoria</h2><p class="tip">Cerámica, piedra, metal y luz: objetos imaginados que reúnen ideas de distintas culturas y épocas.</p><p class="tip">Visita libre · Recorrido aproximado: 5 minutos</p></aside>
+  </section>
+  <footer>MUSEO UMBRAL &nbsp;·&nbsp; Colección digital interactiva</footer>
+</main>
+
+<script type="module">
+import * as THREE from 'three';
+
+/* ---------- Datos del museo ---------- */
+const PIEZAS = [
+  { nombre: 'Vasija de los viajes', epoca:'Cerámica · Antigüedad', color: 0xc2703d, tono:'#b86843', forma: () => new THREE.CylinderGeometry(0.07, 0.11, 0.25, 24), desc: 'Vasija de cerámica hecha a mano. Sus formas recuerdan los recipientes usados para transportar agua, semillas y relatos entre comunidades.' },
+  { nombre: 'Sol de bolsillo', epoca:'Símbolo · Mundo antiguo', color: 0xffc400, tono:'#d69b31', forma: () => new THREE.SphereGeometry(0.13, 24, 24), desc: 'Una esfera dorada que evoca el sol, fuente de vida y una presencia sagrada en muchas culturas.' },
+  { nombre: 'Pirámide ceremonial', epoca:'Piedra · Mesoamérica', color: 0x6a8f6a, tono:'#607b5b', forma: () => new THREE.ConeGeometry(0.13, 0.25, 4), desc: 'Pequeña forma escalonada que recuerda los templos levantados para ceremonias y encuentros comunitarios.' },
+  { nombre: 'Máscara del eco', epoca:'Ritual · Tradición oral', color: 0x9a5d78, tono:'#945a72', forma: () => new THREE.TorusKnotGeometry(0.085, 0.035, 64, 8), desc: 'Sus curvas sugieren un rostro que guarda voces. Las máscaras pueden representar personajes, antepasados o fuerzas de la naturaleza.' },
+  { nombre: 'Disco celeste', epoca:'Astronomía · Edad del bronce', color: 0x4d83a3, tono:'#4e8197', forma: () => new THREE.TorusGeometry(0.105, 0.035, 12, 32), desc: 'Un disco que evoca antiguos mapas del cielo. Observar los astros ayudó a orientar viajes y reconocer el paso de las estaciones.' },
+  { nombre: 'Flor de jade', epoca:'Adorno · Piedra verde', color: 0x58a88a, tono:'#498b71', forma: () => new THREE.OctahedronGeometry(0.13), desc: 'La piedra verde pulida recuerda a los adornos valorados por su color, su resistencia y la destreza necesaria para tallarlos.' }
+];
+
+/* ---------- Voz y estado ---------- */
+let vozOn = true;
+const $ = id => document.getElementById(id);
+
+function decir(texto) {
+  $('estado').textContent = texto;               // lo leen los lectores de pantalla (aria-live)
+  if (!vozOn || !('speechSynthesis' in window)) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(texto);
+  u.lang = 'es-ES';
+  u.rate = 0.95;
+  speechSynthesis.speak(u);
+}
+
+/* ---------- Escena ---------- */
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.01, 20);
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); // alpha: se ve la cámara/entorno real
+renderer.setPixelRatio(devicePixelRatio);
+renderer.setSize(innerWidth, innerHeight);
+renderer.xr.enabled = true;
+renderer.xr.setReferenceSpaceType('local');
+document.body.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x666666, 2.2));
+
+const grupo = new THREE.Group();
+grupo.position.set(0, -0.2, -1.5);              // 1.5 m delante, un poco por debajo de los ojos
+scene.add(grupo);
+
+const clickables = [];
+const piezas3D = [];
+let actual = -1;
+
+function etiqueta(texto, ancho, alto, fg = '#ffe600', bg = '#000') {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = Math.round(512 * alto / ancho);
+  const g = c.getContext('2d');
+  g.fillStyle = bg; g.fillRect(0, 0, c.width, c.height);
+  g.strokeStyle = fg; g.lineWidth = 8; g.strokeRect(4, 4, c.width - 8, c.height - 8);
+  g.fillStyle = fg; g.font = 'bold 56px sans-serif';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(texto, c.width / 2, c.height / 2);
+  return new THREE.Mesh(new THREE.PlaneGeometry(ancho, alto),
+    new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c) }));
+}
+
+// Piezas sobre pedestales
+PIEZAS.forEach((p, i) => {
+  const x = (i % 3 - 1) * 0.48, y = i < 3 ? 0.18 : -0.45;
+  const pedestal = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.3, 0.25),
+    new THREE.MeshStandardMaterial({ color: 0xeeeeee }));
+  pedestal.position.set(x, y - 0.33, 0);
+  const obj = new THREE.Mesh(p.forma(), new THREE.MeshStandardMaterial({ color: p.color }));
+  obj.position.set(x, y + 0.02, 0);
+  obj.userData.onSelect = () => seleccionar(i);
+  grupo.add(pedestal, obj);
+  clickables.push(obj); piezas3D.push(obj);
+
+  const lbl = etiqueta(p.nombre, 0.4, 0.1);
+  lbl.position.set(x, y + 0.28, 0);
+  grupo.add(lbl);
+});
+
+// Botones 3D grandes: Anterior / Repetir / Siguiente
+[['◀ Anterior', -0.5, () => seleccionar((actual - 1 + PIEZAS.length) % PIEZAS.length)],
+ ['🔊 Repetir',  0,   () => actual >= 0 ? seleccionar(actual) : decir('Aún no has elegido una pieza.')],
+ ['Siguiente ▶', 0.5, () => seleccionar((actual + 1) % PIEZAS.length)]
+].forEach(([txt, x, fn]) => {
+  const b = etiqueta(txt, 0.45, 0.16);
+  b.position.set(x, -0.5, 0.1);
+  b.userData.onSelect = fn;
+  grupo.add(b); clickables.push(b);
+});
+
+function seleccionar(i) {
+  actual = i;
+  piezas3D.forEach((o, k) => o.scale.setScalar(k === i ? 1.35 : 1)); // resalta la elegida
+  decir(`${PIEZAS[i].nombre}. ${PIEZAS[i].desc}`);
+}
+
+/* ---------- Selección con mano / control / toque ---------- */
+const ray = new THREE.Raycaster();
+const m = new THREE.Matrix4();
+
+function alSeleccionar(e) {
+  const c = e.target;
+  m.identity().extractRotation(c.matrixWorld);
+  ray.ray.origin.setFromMatrixPosition(c.matrixWorld);
+  ray.ray.direction.set(0, 0, -1).applyMatrix4(m);
+  const hit = ray.intersectObjects(clickables, false)[0];
+  if (hit) hit.object.userData.onSelect();
+  else decir('No hay nada seleccionado.');
+}
+for (let i = 0; i < 2; i++) {
+  const ctrl = renderer.xr.getController(i);
+  ctrl.addEventListener('select', alSeleccionar);
+  scene.add(ctrl);
+}
+
+/* ---------- Animación ---------- */
+renderer.setAnimationLoop(() => {
+  piezas3D.forEach(o => o.rotation.y += 0.01);
+  renderer.render(scene, camera);
+});
+
+/* ---------- Sesión AR ---------- */
+const btnAR = $('btnAR');
+let sesion = null;
+
+if (navigator.xr) {
+  navigator.xr.isSessionSupported('immersive-ar').then(ok => {
+    if (!ok) { btnAR.disabled = true; btnAR.textContent = 'AR no disponible en este dispositivo'; }
+  });
+} else {
+  btnAR.disabled = true; btnAR.textContent = 'WebXR no soportado en este navegador';
+}
+
+btnAR.addEventListener('click', async () => {
+  if (sesion) { sesion.end(); return; }
+  try {
+    sesion = await navigator.xr.requestSession('immersive-ar', {
+      optionalFeatures: ['local-floor', 'hand-tracking']
+    });
+    sesion.addEventListener('end', () => {
+      sesion = null; btnAR.textContent = 'Entrar en AR';
+      decir('Saliste de la realidad aumentada.');
+    });
+    await renderer.xr.setSession(sesion);
+    btnAR.textContent = 'Salir de AR';
+    decir('Realidad aumentada activada. Frente a ti hay seis piezas del museo. Apunta y toca una para escucharla.');
+  } catch (err) {
+    decir('No se pudo iniciar la realidad aumentada.');
+    console.error(err);
+  }
+});
+
+/* ---------- Interfaz HTML accesible (funciona sin AR) ---------- */
+PIEZAS.forEach((p, i) => {
+  const b = document.createElement('button');
+  b.className = 'pieza';
+  b.dataset.num = String(i + 1).padStart(2,'0');
+  b.style.setProperty('--tone', p.tono);
+  b.innerHTML = `<small>${p.epoca}</small><strong>${p.nombre}</strong><span>${p.desc}</span>`;
+  b.setAttribute('aria-label', `Escuchar sobre ${p.nombre}`);
+  b.addEventListener('click', () => seleccionar(i));
+  $('lista').appendChild(b);
+});
+
+$('btnVoz').addEventListener('click', e => {
+  vozOn = !vozOn;
+  e.target.setAttribute('aria-pressed', vozOn);
+  e.target.textContent = vozOn ? 'Voz activada' : 'Voz desactivada';
+  if (!vozOn) speechSynthesis.cancel();
+  else decir('Voz activada.');
+});
+
+$('btnContraste').addEventListener('click', e => {
+  const on = document.body.classList.toggle('contraste');
+  e.target.setAttribute('aria-pressed', on);
+  decir(on ? 'Alto contraste activado.' : 'Alto contraste desactivado.');
+});
+
+let fs = 20;
+const tam = d => { fs = Math.min(36, Math.max(14, fs + d));
+  document.documentElement.style.setProperty('--fs', fs + 'px'); decir(`Tamaño de texto ${fs}.`); };
+$('btnMas').addEventListener('click', () => tam(2));
+$('btnMenos').addEventListener('click', () => tam(-2));
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+</script>
+</body>
+</html>
